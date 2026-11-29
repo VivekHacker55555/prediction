@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101827"><title>Lottery Data Lab V3</title>
+<style>
+:root{color-scheme:dark;--p:#131f31;--p2:#1c2b42;--line:#2b3c56;--t:#edf4ff;--m:#9db0c8;--g:#3cdaa0;--b:#80adff;--o:#ffb45e;--r:#ff7180;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;background:linear-gradient(155deg,#09111e,#142239);color:var(--t);font:15px system-ui,-apple-system,Segoe UI,sans-serif}main{max-width:850px;margin:auto;padding:20px 14px 48px}
+h1{font-size:28px;margin:4px 0}h2{font-size:17px;margin:0 0 10px}p{line-height:1.5}.help,.muted{color:var(--m);font-size:12px;line-height:1.5}
+.panel{background:var(--p);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.stat{background:var(--p2);padding:12px;border-radius:11px}.stat b{display:block;font-size:24px}.stat span{font-size:12px;color:var(--m)}
+.g{color:var(--g)}.b{color:var(--b)}.o{color:var(--o)}.r{color:var(--r)}
+textarea,input,button{font:inherit}textarea,input{width:100%;background:#0b1627;color:var(--t);border:1px solid var(--line);border-radius:10px;padding:12px}textarea{min-height:95px;resize:vertical}
+button{border:0;border-radius:10px;padding:12px 14px;background:var(--g);color:#062319;font-weight:800;cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--b)}button.secondary{background:#263954;color:var(--t);border:1px solid #3a506f}button.danger{background:#492936;color:#ffe2e6;border:1px solid #754451}button:disabled{opacity:.4;cursor:not-allowed}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button{flex:1;min-width:110px}
+.digits{display:flex;flex-wrap:wrap;gap:5px}.chip{background:var(--p2);padding:6px 8px;border-radius:8px;font-weight:700}.chip small{font-size:10px;color:var(--m);margin-left:3px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:8px 5px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--m);font-weight:600}.right{text-align:right}
+.result{background:#0c192a;border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;justify-content:space-between;gap:10px;align-items:center}.big{font-size:25px;font-weight:850}
+.meter{height:8px;background:#2a3b53;border-radius:20px;overflow:hidden}.meter div{height:100%;background:var(--g);width:0}
+.notice{padding:11px;background:#1a2c39;border-radius:10px;color:#c5f4df;font-size:12px;line-height:1.5}.verdict{margin-top:10px;padding:11px;border-radius:10px;background:#1a2535;border:1px solid var(--line);font-size:13px;line-height:1.5}
+@media(min-width:600px){.stats{grid-template-columns:repeat(4,1fr)}}
+</style></head><body><main>
+<h1>Lottery Data Lab V3</h1>
+<p class="muted">Digits 0–9 · SMALL 0–4 · BIG 5–9. Start with just 20 results, then add more in sequence. Every result is saved with its date and time, and the analysis deepens as your data grows.</p>
+
+<section class="panel"><h2>Dashboard</h2><div class="stats"><div class="stat"><b id="n">0</b><span>Results stored</span></div><div class="stat"><b id="forecasts">0</b><span>Scored live forecasts</span></div><div class="stat"><b id="acc" class="b">—</b><span>Live category accuracy</span></div><div class="stat"><b id="exact" class="o">—</b><span>Live exact-digit accuracy</span></div></div><div class="meter" style="margin-top:12px"><div id="bar"></div></div><div id="tier" class="help" style="margin-top:10px"></div><div id="liveVerdict" class="verdict">No live forecasts yet. Live results are the only fair measure of accuracy.</div></section>
+
+<section class="panel"><h2>1. Import history</h2><p class="help">Paste digits oldest first, with spaces, commas or new lines. Start with 20 digits in sequence. Each gets the current time as its stamp; add later results one at a time in step 6 to record the true date and time. More data unlocks deeper analysis.</p><textarea id="dataset" placeholder="2, 7, 3, 8, 1, 6, 4, 9 ..."></textarea><div class="actions" style="margin-top:9px"><button id="import">Replace with these</button><button id="add" class="secondary">Add to history</button><button id="demo" class="secondary">Load random demo</button></div><div id="importMsg" class="help" style="margin-top:8px"></div></section>
+
+<section class="panel"><h2>2. Distribution</h2><div id="history" class="digits"></div><p class="help" id="count"></p><div class="scroll"><table><thead><tr><th>Digit</th><th>Count</th><th>Share</th><th class="right">Vs expected</th></tr></thead><tbody id="freq"></tbody></table></div><div class="stats" style="margin-top:10px"><div class="stat"><b id="small">—</b><span>SMALL share (0–4)</span></div><div class="stat"><b id="bigshare">—</b><span>BIG share (5–9)</span></div></div></section>
+
+<section class="panel"><h2>Timeline (date &amp; time)</h2><div class="scroll"><table><thead><tr><th>#</th><th>Date &amp; time</th><th>Digit</th><th>Type</th></tr></thead><tbody id="tl"></tbody></table></div><p class="help">Latest 30 shown, newest first. Results are kept sorted by their date and time.</p><h2 style="margin-top:14px">By date</h2><div class="scroll"><table><thead><tr><th>Date</th><th>Results</th><th>SMALL</th><th>BIG</th><th>Avg digit</th></tr></thead><tbody id="byday"></tbody></table></div></section>
+<section class="panel"><h2>3. Randomness tests</h2><div class="scroll"><table><thead><tr><th>Test</th><th>Result</th><th class="right">p-value</th></tr></thead><tbody id="tests"></tbody></table></div><div id="testVerdict" class="verdict"></div></section>
+
+<section class="panel"><h2>4. Walk-forward backtest</h2><p class="help">Each model forecasts every result using only earlier results (the first 40% up to 30, minimum 10, are warm-up). Hit rates are compared with pure chance using a one-sided binomial test, with a Bonferroni correction for testing four models.</p><button id="backtest" class="secondary">Run backtest</button><div id="backtestOut" style="margin-top:12px" class="muted">Import data to enable backtesting.</div></section>
+
+<section class="panel"><h2>5. Forecast next result</h2><p class="help">The forecast averages four models. It is pulled back toward fair 10% odds unless the backtest shows a statistically significant edge, so it will not show false confidence.</p><button id="predict" disabled>Generate next forecast</button><div id="forecast" style="display:none;margin-top:12px"><div class="result"><div><div class="help">LEANING CATEGORY</div><div id="cat" class="big">—</div><div class="help" id="catProb"></div></div><div style="text-align:right"><div class="help">TOP DIGIT</div><div id="digit" class="big b">—</div><div class="help" id="digitProb"></div></div></div><div id="shrinkNote" class="verdict"></div><div class="scroll"><table style="margin-top:10px"><thead><tr><th>Digit</th><th>Ensemble</th><th>Frequency</th><th>Recent</th><th>Markov</th></tr></thead><tbody id="probs"></tbody></table></div></div></section>
+
+<section class="panel"><h2>6. Enter the actual result</h2><p class="help">Date and time of this result</p><input id="when" type="datetime-local" style="margin-bottom:8px"><div class="row"><input id="actual" type="number" min="0" max="9" inputmode="numeric" placeholder="Actual digit 0–9"><button id="check">Add result</button></div><div id="feedback" class="help" style="margin-top:8px">With a pending forecast, this scores it. Without one, it just adds the digit to history.</div><div class="actions" style="margin-top:9px"><button id="undo" class="secondary">Undo last result</button></div></section>
+
+<section class="panel"><h2>7. Forecast record</h2><div id="log" class="help">No forecasts scored yet.</div></section>
+
+<section class="panel"><h2>Data controls</h2><div class="actions"><button id="export" class="secondary">Export backup</button><button id="csv" class="secondary">Export CSV</button><button id="importJson" class="secondary">Restore backup</button><button id="reset" class="danger">Reset all data</button></div><input type="file" id="file" accept="application/json" style="display:none"><p class="help">Data stays in this browser only. Export a backup before changing devices.</p></section>
+
+<div class="notice"><b>Important:</b> in a fair, independent 0–9 draw every digit has a 10% chance and SMALL/BIG have 50% each, every time. Past results do not change the next draw. No model can reliably beat that, so never spend money on these forecasts.</div>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),KEY='lottery_lab_v3',fresh=()=>({data:[],times:[],pending:null,scored:[]});let s=fresh(),bt=null;
+const store={get(){try{return localStorage.getItem(KEY)||localStorage.getItem('lottery_lab_v2')}catch(e){return null}},set(v){try{localStorage.setItem(KEY,v)}catch(e){}}};
+try{let x=JSON.parse(store.get()||'null');if(x&&Array.isArray(x.data)){s={...fresh(),...x};if(s.pending&&!s.pending.models)s.pending=null;fixT()}}catch(e){}
+const cat=n=>n<5?0:1,nm=c=>c?'BIG':'SMALL',pct=(a,b)=>b?(100*a/b).toFixed(1)+'%':'—',fp=p=>p<0.001?'<0.001':p.toFixed(3);
+const save=()=>{store.set(JSON.stringify(s));render()};
+function fixT(){if(!Array.isArray(s.times))s.times=[];while(s.times.length<s.data.length)s.times.unshift(null);s.times.length=s.data.length}
+function sortT(){let z=s.data.map((v,i)=>[v,s.times[i],i]);z.sort((a,b)=>((a[1]??-1/0)-(b[1]??-1/0))||a[2]-b[2]);s.data=z.map(x=>x[0]);s.times=z.map(x=>x[1])}
+function setNow(){let d=new Date(Date.now()-new Date().getTimezoneOffset()*60000);$('when').value=d.toISOString().slice(0,16)}
+function stamp(){let v=$('when').value,t=v?new Date(v).getTime():NaN;return isNaN(t)?Date.now():t}
+function renderTimeline(){const d=s.data,t=s.times,N=d.length,f=ms=>ms==null?'—':new Date(ms).toLocaleString([],{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+ let idx=[];for(let i=Math.max(0,N-30);i<N;i++)idx.push(i);
+ $('tl').innerHTML=N?idx.reverse().map(i=>`<tr><td>${i+1}</td><td>${f(t[i])}</td><td>${d[i]}</td><td>${nm(cat(d[i]))}</td></tr>`).join(''):'<tr><td colspan="4" class="muted">No results yet.</td></tr>';
+ let days={};for(let i=0;i<N;i++){if(t[i]==null)continue;let k=new Date(t[i]).toLocaleDateString([],{year:'numeric',month:'short',day:'numeric'}),o=days[k]||(days[k]={n:0,sm:0,sum:0,ts:t[i]});o.n++;o.sm+=d[i]<5?1:0;o.sum+=d[i]}
+ let ks=Object.keys(days).sort((a,b)=>days[b].ts-days[a].ts).slice(0,14);
+ $('byday').innerHTML=ks.length?ks.map(k=>{let o=days[k];return`<tr><td>${k}</td><td>${o.n}</td><td>${o.sm}</td><td>${o.n-o.sm}</td><td>${(o.sum/o.n).toFixed(1)}</td></tr>`}).join(''):'<tr><td colspan="5" class="muted">No dated results yet.</td></tr>';
+ let tr=N<20?`Add ${20-N} more result${20-N===1?'':'s'} to start the analysis (minimum 20).`:N<50?'Level 1: frequency, runs, autocorrelation and a quick, noisy backtest. Next unlock at 50 results: digit chi-square test.':N<100?'Level 2: adds the digit chi-square test. Next unlock at 100: a backtest with enough forecasts to mean something.':N<300?'Level 3: backtest and forecast shrinkage can now detect a strong edge. Next level at 300 results.':'Level 4: full analysis, with the most reliable tests and backtest.';$('tier').textContent='Analysis depth: '+tr}
+function parse(t){if(/[^0-9\s,;|]/.test(t))return null;return(t.match(/[0-9]/g)||[]).map(Number)}
+/* ---------- statistics ---------- */
+function erf(x){const t=1/(1+.3275911*Math.abs(x)),y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x);return x>=0?y:-y}
+const Phi=z=>.5*(1+erf(z/Math.SQRT2));
+function lgam(z){const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,.1208650973866179e-2,-.5395239384953e-5];let y=z,t=z+5.5;t-=(z+.5)*Math.log(t);let a=1.000000000190015;for(const k of c)a+=k/++y;return-t+Math.log(2.5066282746310005*a/z)}
+function gammaQ(a,x){if(x<=0)return 1;if(x<a+1){let sum=1/a,d=sum,ap=a;for(let i=0;i<300;i++){ap++;d*=x/ap;sum+=d;if(Math.abs(d)<Math.abs(sum)*1e-12)break}return 1-sum*Math.exp(-x+a*Math.log(x)-lgam(a))}
+let b=x+1-a,c=1e300,d=1/b,h=d;for(let i=1;i<300;i++){let an=-i*(i-a);b+=2;d=an*d+b;if(Math.abs(d)<1e-300)d=1e-300;c=b+an/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;let dl=d*c;h*=dl;if(Math.abs(dl-1)<1e-12)break}return Math.exp(-x+a*Math.log(x)-lgam(a))*h}
+const chiP=(x,df)=>gammaQ(df/2,x/2);
+function binomP(k,n,p){ // one-sided P(X>=k), normal approx with continuity correction
+ const sd=Math.sqrt(n*p*(1-p));return 1-Phi((k-.5-n*p)/sd)}
+function wilson(k,n){if(!n)return[0,0];const z=1.96,p=k/n,d=1+z*z/n,c=p+z*z/(2*n),w=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n));return[(c-w)/d,(c+w)/d]}
+/* ---------- models ---------- */
+const counts=(d)=>{let c=Array(10).fill(0);d.forEach(n=>c[n]++);return c};
+const mFreq=d=>{let c=counts(d);return c.map(v=>(v+1)/(d.length+10))};
+const mRecent=d=>{let r=d.slice(-30),c=counts(r);return c.map(v=>(v+1)/(r.length+10))};
+function mMarkov(d){let g=mFreq(d),last=d[d.length-1],row=Array(10).fill(0),t=0;for(let i=1;i<d.length;i++)if(d[i-1]===last){row[d[i]]++;t++}return row.map((v,i)=>(v+10*g[i])/(t+10))}
+const norm=p=>{let z=p.reduce((a,b)=>a+b,0);return p.map(x=>x/z)};
+const MODELS=[['Frequency',mFreq],['Recent 30',mRecent],['Markov',mMarkov]];
+function allModels(d){let ms=MODELS.map(m=>m[1](d));let ens=norm(ms[0].map((_,i)=>ms.reduce((a,m)=>a+m[i],0)/ms.length));return[...ms,ens]}
+const NAMES=['Frequency','Recent 30','Markov','Ensemble'];
+const sm=p=>p.slice(0,5).reduce((a,b)=>a+b,0),top=p=>p.indexOf(Math.max(...p));
+function runBacktest(d){if(d.length<20)return null;const W=Math.max(10,Math.min(30,Math.floor(d.length*.4))),res=NAMES.map(()=>({co:0,di:0,ll:0,br:0})),ch={ll:0,br:0};let T=0;
+ for(let i=W;i<d.length;i++){let ps=allModels(d.slice(0,i)),a=d[i],ca=cat(a);T++;ch.ll+=-Math.log(.1);ch.br+=.25;
+  ps.forEach((p,k)=>{let q=sm(p);if((q<.5?1:0)===ca||(q===.5&&ca===0))res[k].co++;if(top(p)===a)res[k].di++;res[k].ll+=-Math.log(p[a]);let y=ca?0:1;res[k].br+=(q-y)**2})}
+ return{T,res,ch}}
+/* ---------- forecast with evidence-based shrinkage ---------- */
+function makeForecast(d){let ps=allModels(d),ens=ps[3],w=.25,why='No statistically significant edge was found in the backtest, so the forecast is pulled 75% back toward fair odds.';
+ if(bt&&bt.T>=50){let e=bt.res[3],a=.05/4,pc=binomP(e.co,bt.T,.5),pd=binomP(e.di,bt.T,.1);if(pc<a||pd<a){w=1;why='The ensemble beat chance significantly in the backtest (corrected for 4 models). Treat as a weak, unproven signal and confirm it live.'}}
+ else why='Too little data to show a real edge (needs 50+ backtest forecasts), so the forecast is pulled 75% back toward fair odds.';
+ let p=norm(ens.map(v=>w*v+(1-w)*.1));return{p,models:ps.slice(0,3),category:sm(p)<.5?1:0,top:top(p),categoryProb:Math.max(sm(p),1-sm(p)),why}}
+/* ---------- render ---------- */
+function render(){
+ const N=s.data.length,sc=s.scored,c=sc.filter(x=>x.catOK).length,dg=sc.filter(x=>x.digitOK).length;
+ $('n').textContent=N;$('forecasts').textContent=sc.length;$('acc').textContent=pct(c,sc.length);$('exact').textContent=pct(dg,sc.length);$('bar').style.width=(sc.length?100*c/sc.length:0)+'%';
+ if(sc.length){let pc=binomP(c,sc.length,.5),pd=binomP(dg,sc.length,.1),ci=wilson(c,sc.length);$('liveVerdict').innerHTML=`Category 95% interval: ${(ci[0]*100).toFixed(0)}–${(ci[1]*100).toFixed(0)}% (chance is 50%, p=${fp(pc)}). Exact digit vs 10% chance: p=${fp(pd)}. ${sc.length<100?'Fewer than 100 forecasts: too few to prove anything.':pc<.05||pd<.05?'Some edge appears, but check it holds as more forecasts arrive.':'Consistent with pure chance.'}`}
+ $('history').innerHTML=N?s.data.slice(-100).map(n=>`<span class="chip">${n}<small>${nm(cat(n))}</small></span>`).join(''):'<span class="muted">No data loaded.</span>';$('count').textContent=`${N} results stored, showing latest 100`;
+ let cnt=counts(s.data),ex=N/10;$('freq').innerHTML=cnt.map((v,i)=>{let z=ex?(v-ex)/Math.sqrt(N*.09):0;return`<tr><td>${i}</td><td>${v}</td><td>${pct(v,N)}</td><td class="right ${Math.abs(z)>2?'o':''}">${z>=0?'+':''}${z.toFixed(1)}σ</td></tr>`}).join('');
+ let smc=cnt.slice(0,5).reduce((a,b)=>a+b,0);$('small').textContent=pct(smc,N);$('bigshare').textContent=pct(N-smc,N);
+ renderTests();renderTimeline();
+ $('backtest').disabled=N<20;$('predict').disabled=N<20||!!s.pending;$('forecast').style.display=s.pending?'block':'none';
+ if(s.pending){let p=s.pending;$('cat').textContent=nm(p.category);$('catProb').textContent='Estimate '+(p.categoryProb*100).toFixed(1)+'% (fair odds 50%)';$('digit').textContent=p.top;$('digitProb').textContent='Estimate '+(p.p[p.top]*100).toFixed(1)+'% (fair odds 10%)';$('shrinkNote').textContent=p.why;
+  $('probs').innerHTML=p.p.map((v,i)=>`<tr><td>${i}</td><td>${(v*100).toFixed(1)}%</td>${p.models.map(m=>`<td>${(m[i]*100).toFixed(1)}%</td>`).join('')}</tr>`).join('')}
+ $('check').textContent=s.pending?'Score & add result':'Add result';
+ $('undo').disabled=!N;
+ $('log').innerHTML=sc.length?sc.slice(-12).reverse().map(x=>`<div style="padding:7px 0;border-bottom:1px solid var(--line)">#${x.id}: forecast ${nm(x.predCategory)} / digit ${x.predDigit}; actual ${x.actual} — <b class="${x.catOK?'g':'r'}">${x.catOK?'CATEGORY HIT':'CATEGORY MISS'}</b>, ${x.digitOK?'digit hit':'digit miss'}</div>`).join(''):'No forecasts scored yet.';
+}
+function renderTests(){const d=s.data,N=d.length;if(N<20){$('tests').innerHTML='<tr><td colspan="3" class="muted">Load at least 20 results.</td></tr>';$('testVerdict').textContent='';return}
+ const rows=[],cnt=counts(d);
+ let chi=cnt.reduce((a,x)=>a+(x-N/10)**2/(N/10),0);rows.push(['Digit frequency (chi-square, 9 df)',chi.toFixed(2),chiP(chi,9),N>=50]);
+ let sc=d.map(cat),n1=sc.filter(x=>!x).length,n2=N-n1,R=1;for(let i=1;i<N;i++)if(sc[i]!==sc[i-1])R++;
+ if(n1&&n2){let mu=2*n1*n2/N+1,v=(mu-1)*(mu-2)/(N-1),z=(R-mu)/Math.sqrt(v);rows.push(['SMALL/BIG runs ('+R+' vs ~'+mu.toFixed(0)+' expected)','z='+z.toFixed(2),2*(1-Phi(Math.abs(z))),true])}
+ let m=d.reduce((a,b)=>a+b,0)/N,den=d.reduce((a,b)=>a+(b-m)**2,0),r1=den?d.slice(1).reduce((a,b,i)=>a+(b-m)*(d[i]-m),0)/den:0,zr=r1*Math.sqrt(N);rows.push(['Lag-1 autocorrelation','r='+r1.toFixed(3),2*(1-Phi(Math.abs(zr))),true]);
+ let t=[[0,0],[0,0]];for(let i=1;i<N;i++)t[sc[i-1]][sc[i]]++;let tot=N-1,rs=t.map(r=>r[0]+r[1]),cs=[t[0][0]+t[1][0],t[0][1]+t[1][1]],cx=0,okx=true;
+ for(let i=0;i<2;i++)for(let j=0;j<2;j++){let e=rs[i]*cs[j]/tot;if(e<5)okx=false;cx+=e?(t[i][j]-e)**2/e:0}rows.push(['Does SMALL/BIG follow SMALL/BIG? (chi-square, 1 df)',cx.toFixed(2),chiP(cx,1),okx]);
+ let ex=Math.round(100*(1-Math.pow(.9,N-1))); // placeholder to keep simple, not used
+ let bp=binomP(Math.max(n1,n2),N,.5)*2;rows.push(['SMALL vs BIG balance ('+n1+' / '+n2+')','—',Math.min(1,bp),true]);
+ $('tests').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="right ${r[3]?(r[2]<.05?'o':'g'):'muted'}">${r[3]?fp(r[2]):'n/a'}</td></tr>`).join('');
+ let fl=rows.filter(r=>r[3]&&r[2]<.05).length;
+ $('testVerdict').innerHTML=fl?`<b class="o">${fl} of ${rows.length} tests flagged (p&lt;0.05).</b> With ${rows.length} tests, about one false flag in five datasets is normal even for perfectly fair data. Re-test with more data before reading anything into it.`:`<b class="g">No test flagged.</b> The data is consistent with a fair, independent draw, so there is no pattern to exploit.`}
+/* ---------- actions ---------- */
+$('import').onclick=()=>{let a=parse($('dataset').value);if(a===null)return $('importMsg').textContent='Use only digits and separators (spaces, commas, semicolons or |).';if(a.length<20)return $('importMsg').textContent=`Found ${a.length} digits. Provide at least 20.`;if(s.data.length&&!confirm(`Replace ${s.data.length} stored results and all scored forecasts with these ${a.length}?`))return;s=fresh();s.data=a;s.times=a.map(()=>Date.now());bt=null;$('backtestOut').textContent='Imported. Run the backtest before forecasting.';$('importMsg').textContent=`Imported ${a.length} results.`;save()};
+$('add').onclick=()=>{let a=parse($('dataset').value);if(a===null||!a.length)return $('importMsg').textContent='Paste digits (0–9) to add.';s.data.push(...a);s.times.push(...a.map(()=>Date.now()));sortT();s.pending=null;bt=null;$('importMsg').textContent=`Added ${a.length} results. Any pending forecast was cleared.`;save()};
+$('demo').onclick=()=>{let a=Array.from({length:300},()=>Math.floor(Math.random()*10));s=fresh();s.data=a;s.times=a.map(()=>Date.now());bt=null;$('dataset').value=a.join(', ');$('importMsg').textContent='300 synthetic random digits loaded. Replace with real results.';save()};
+$('backtest').onclick=()=>{bt=runBacktest(s.data);if(!bt)return $('backtestOut').textContent='At least 20 results are needed.';const T=bt.T,a=.05/4;
+ let rows=bt.res.map((r,k)=>{let pc=binomP(r.co,T,.5),pd=binomP(r.di,T,.1),sig=pc<a||pd<a;return`<tr><td>${NAMES[k]}</td><td>${pct(r.co,T)}</td><td>${pct(r.di,T)}</td><td>${(r.ll/T).toFixed(3)}</td><td>${(r.br/T).toFixed(3)}</td><td class="right ${sig?'o':'g'}">${fp(Math.min(pc,pd))}</td></tr>`}).join('');
+ let best=bt.res.some(r=>binomP(r.co,T,.5)<a||binomP(r.di,T,.1)<a);
+ $('backtestOut').innerHTML=`<div class="scroll"><table><thead><tr><th>Model</th><th>Category</th><th>Digit</th><th>Log loss</th><th>Brier</th><th class="right">Best p</th></tr></thead><tbody>${rows}<tr><td><b>Pure chance</b></td><td>50.0%</td><td>10.0%</td><td>${(bt.ch.ll/T).toFixed(3)}</td><td>${(bt.ch.br/T).toFixed(3)}</td><td class="right">—</td></tr></tbody></table></div><p class="help">${T} forecasts tested. Lower log loss and Brier are better; a model that does not beat the chance row has no skill. Significance needs p below ${fp(a)} after correction.</p><div class="verdict">${best?'<b class="o">A model beat chance significantly.</b> This can still be luck or overfitting, so confirm it with live forecasts before trusting it.':'<b class="g">No model beat chance.</b> Results are what a fair random draw would produce.'}</div>`};
+$('predict').onclick=()=>{if(!bt&&s.data.length>=20)bt=runBacktest(s.data);s.pending=makeForecast(s.data);$('feedback').textContent='Forecast saved. Enter the next published result to score it.';save()};
+$('check').onclick=()=>{let n=Number($('actual').value);if($('actual').value===''||!Number.isInteger(n)||n<0||n>9)return $('feedback').textContent='Enter a whole digit from 0 to 9.';let p=s.pending;
+ if(p){s.scored.push({id:s.scored.length+1,predCategory:p.category,predDigit:p.top,actual:n,catOK:p.category===cat(n),digitOK:p.top===n});$('feedback').textContent='Forecast scored and result added.'}else $('feedback').textContent='Result added to history.';
+ s.data.push(n);s.times.push(stamp());sortT();s.pending=null;bt=null;$('actual').value='';setNow();save()};
+$('undo').onclick=()=>{if(!s.data.length)return;let last=s.data[s.data.length-1];if(!confirm(`Remove the last result (${last})?`))return;s.data.pop();s.times.pop();let l=s.scored[s.scored.length-1];if(l&&l.actual===last)s.scored.pop();s.pending=null;bt=null;$('feedback').textContent='Last result removed.';save()};
+$('export').onclick=()=>{let u=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='lottery-data-lab-v3-backup.json';a.click();URL.revokeObjectURL(u)};
+$('csv').onclick=()=>{let rows=['n,datetime,digit,type',...s.data.map((v,i)=>`${i+1},${s.times[i]==null?'':new Date(s.times[i]).toISOString()},${v},${nm(cat(v))}`)],u=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'})),a=document.createElement('a');a.href=u;a.download='lottery-results.csv';a.click();URL.revokeObjectURL(u)};
+$('importJson').onclick=()=>$('file').click();
+$('file').onchange=e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!x||!Array.isArray(x.data)||x.data.some(v=>!Number.isInteger(v)||v<0||v>9))throw 0;if(!confirm('Replace current data with this backup?'))return;s={...fresh(),...x};if(s.pending&&!s.pending.models)s.pending=null;fixT();bt=null;save()}catch(err){alert('That file is not a valid backup.')}};r.readAsText(f);e.target.value=''};
+$('reset').onclick=()=>{if(confirm('Delete all local data and forecast records?')){s=fresh();bt=null;$('dataset').value='';$('importMsg').textContent='Data reset.';$('backtestOut').textContent='Import data to enable backtesting.';save()}};
+setNow();render();
+})();
+</script></body></html>
